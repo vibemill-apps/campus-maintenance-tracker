@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Maintenance Reports</h1>
+    {% if current_user.is_authenticated %}
+        <a href="{{ url_for('new_report') }}" class="btn btn-success">+ New Report</a>
+    {% endif %}
+</div>
+
+<!-- Filters -->
+<form method="GET" action="{{ url_for('index') }}" class="row g-3 mb-4 p-3 bg-light rounded">
+    <div class="col-md-3">
+        <label for="building" class="form-label">Building</label>
+        <select name="building" id="building" class="form-select">
+            <option value="">All</option>
+            {% for b in buildings %}
+                <option value="{{ b }}" {% if current_filters.building == b %}selected{% endif %}>{{ b }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label for="severity" class="form-label">Severity</label>
+        <select name="severity" id="severity" class="form-select">
+            <option value="">All</option>
+            <option value="low" {% if current_filters.severity == 'low' %}selected{% endif %}>Low</option>
+            <option value="medium" {% if current_filters.severity == 'medium' %}selected{% endif %}>Medium</option>
+            <option value="high" {% if current_filters.severity == 'high' %}selected{% endif %}>High</option>
+            <option value="critical" {% if current_filters.severity == 'critical' %}selected{% endif %}>Critical</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label for="status" class="form-label">Status</label>
+        <select name="status" id="status" class="form-select">
+            <option value="">All</option>
+            <option value="reported" {% if current_filters.status == 'reported' %}selected{% endif %}>Reported</option>
+            <option value="in_progress" {% if current_filters.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+            <option value="resolved" {% if current_filters.status == 'resolved' %}selected{% endif %}>Resolved</option>
+            <option value="closed" {% if current_filters.status == 'closed' %}selected{% endif %}>Closed</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label for="sort" class="form-label">Sort</label>
+        <select name="sort" id="sort" class="form-select">
+            <option value="newest" {% if current_filters.sort == 'newest' %}selected{% endif %}>Newest</option>
+            <option value="oldest" {% if current_filters.sort == 'oldest' %}selected{% endif %}>Oldest</option>
+            <option value="severity" {% if current_filters.sort == 'severity' %}selected{% endif %}>Severity</option>
+        </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+        <button type="submit" class="btn btn-primary w-100">Apply Filters</button>
+    </div>
+</form>
+
+<!-- Reports list -->
+<div class="row">
+    {% for report in reports %}
+        <div class="col-md-6 col-lg-4 mb-3">
+            <div class="card h-100 shadow-sm">
+                {% if report.photo_filename %}
+                    <img src="{{ url_for('static', filename='uploads/' + report.photo_filename) }}" class="card-img-top" alt="Photo" style="height: 200px; object-fit: cover;">
+                {% endif %}
+                <div class="card-body">
+                    <h5 class="card-title">{{ report.title }}</h5>
+                    <p class="card-text text-muted">{{ report.description[:100] }}{% if report.description|length > 100 %}...{% endif %}</p>
+                    <ul class="list-unstyled small">
+                        <li><strong>Building:</strong> {{ report.building }}</li>
+                        <li><strong>Severity:</strong> 
+                            <span class="badge {% if report.severity == 'critical' %}bg-danger{% elif report.severity == 'high' %}bg-warning{% elif report.severity == 'medium' %}bg-info{% else %}bg-secondary{% endif %}">
+                                {{ report.severity }}
+                            </span>
+                        </li>
+                        <li><strong>Status:</strong> 
+                            <span class="badge {% if report.status == 'reported' %}bg-secondary{% elif report.status == 'in_progress' %}bg-primary{% elif report.status == 'resolved' %}bg-success{% else %}bg-dark{% endif %}">
+                                {{ report.status.replace('_', ' ') }}
+                            </span>
+                        </li>
+                        <li><strong>Reported:</strong> {{ report.created_at.strftime('%Y-%m-%d %H:%M') }}</li>
+                        {% if report.location_lat and report.location_lng %}
+                            <li><strong>Location:</strong> {{ "%.4f"|format(report.location_lat) }}, {{ "%.4f"|format(report.location_lng) }}</li>
+                        {% endif %}
+                    </ul>
+                    {% if current_user.is_authenticated and current_user.id == report.user_id %}
+                        <div class="d-flex gap-2">
+                            <a href="{{ url_for('edit_report', id=report.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                            <form action="{{ url_for('update_status', id=report.id) }}" method="POST" class="d-inline">
+                                <select name="status" class="form-select form-select-sm d-inline w-auto" onchange="this.form.submit()">
+                                    <option value="reported" {% if report.status == 'reported' %}selected{% endif %}>Reported</option>
+                                    <option value="in_progress" {% if report.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                                    <option value="resolved" {% if report.status == 'resolved' %}selected{% endif %}>Resolved</option>
+                                    <option value="closed" {% if report.status == 'closed' %}selected{% endif %}>Closed</option>
+                                </select>
+                            </form>
+                            <form action="{{ url_for('delete_report', id=report.id) }}" method="POST" onsubmit="return confirm('Are you sure?')">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="col-12">
+            <p class="text-muted">No reports yet. {% if current_user.is_authenticated %}<a href="{{ url_for('new_report') }}">Submit the first one!</a>{% endif %}</p>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}
